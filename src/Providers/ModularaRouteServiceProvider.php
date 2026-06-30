@@ -9,7 +9,6 @@ use Illuminate\Foundation\Support\Providers\RouteServiceProvider as ServiceProvi
 use Illuminate\Support\Facades\Route;
 use Vittozich\Modulara\Modular;
 
-//todo починить провайдер
 class ModularaRouteServiceProvider extends ServiceProvider
 {
     /**
@@ -35,18 +34,8 @@ class ModularaRouteServiceProvider extends ServiceProvider
         $modular = app(Modular::class);
 
         $this->routes(function () use ($modular) {
-            dd('it doesnt work for now');
             foreach ($modular->getOnlyRoutesPath() as $moduleRoutePath) {
-                if (file_exists($moduleRoutePath . '/api.php'))
-                    Route::prefix('api')
-                        ->middleware('api')
-                        ->namespace($this->namespace)
-                        ->group($moduleRoutePath . '/api.php');
-
-                if (file_exists($moduleRoutePath . '/web.php'))
-                    Route::middleware('web')
-                        ->namespace($this->namespace)
-                        ->group($moduleRoutePath . '/web.php');
+                $this->registerModuleRoutes($moduleRoutePath);
             }
         });
     }
@@ -61,5 +50,38 @@ class ModularaRouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
+    }
+
+    protected function registerModuleRoutes(string $moduleRoutePath): void
+    {
+        $routeFiles = $this->getModuleRouteFiles($moduleRoutePath);
+
+        if (!empty($routeFiles['api'])) {
+            Route::prefix('api')
+                ->middleware('api')
+                ->group($routeFiles['api']);
+        }
+
+        if (!empty($routeFiles['web'])) {
+            Route::middleware('web')
+                ->group($routeFiles['web']);
+        }
+    }
+
+    protected function getModuleRouteFiles(string $moduleRoutePath): array
+    {
+        $routeFiles = [];
+
+        $apiFile = $moduleRoutePath . DIRECTORY_SEPARATOR . 'api.php';
+        if (is_file($apiFile)) {
+            $routeFiles['api'] = $apiFile;
+        }
+
+        $webFile = $moduleRoutePath . DIRECTORY_SEPARATOR . 'web.php';
+        if (is_file($webFile)) {
+            $routeFiles['web'] = $webFile;
+        }
+
+        return $routeFiles;
     }
 }
